@@ -397,7 +397,9 @@ cmd_start() {
 
     echo -e "${YELLOW}Starting workspace $id...${NC}"
     cd "$workspace_path"
-    docker-compose -f docker-compose.workspace.yml up -d
+    # Resolve kv:// pointers in the workspace .env.local on the host (see scripts/with-secrets.sh)
+    SECRETS_ENV_FILE="$workspace_path/web/.env.local" "$MAIN_REPO/scripts/with-secrets.sh" \
+        docker-compose -f docker-compose.workspace.yml up -d
 
     jq "(.workspaces[] | select(.id == \"$id\")).status = \"running\" | (.workspaces[] | select(.id == \"$id\")).last_active = \"$(timestamp)\"" "$REGISTRY_FILE" > "$REGISTRY_FILE.tmp" && mv "$REGISTRY_FILE.tmp" "$REGISTRY_FILE"
 

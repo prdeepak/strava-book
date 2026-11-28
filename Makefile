@@ -361,6 +361,8 @@ endif
 real-book:
 	@echo "📖 Generating real-data book..."
 ifeq ($(IS_DEVCONTAINER),yes)
+	@if grep -qE '^NEXT_PUBLIC_MAPBOX_TOKEN=.?(kv|keychain)://' /app/web/.env.local; then \
+		echo "real-book: NEXT_PUBLIC_MAPBOX_TOKEN is a vault pointer; run make real-book on the host" >&2; exit 1; fi
 	cd /app && export $$(grep NEXT_PUBLIC_MAPBOX_TOKEN /app/web/.env.local) && \
 		NODE_PATH=web/node_modules npx tsx --tsconfig web/tsconfig.json scripts/generate-real-book.ts \
 		$(if $(label),--label=$(label))
