@@ -15,6 +15,15 @@ WITH_SECRETS := ./scripts/with-secrets.sh
 # Devcontainer detection (set by containerEnv in devcontainer.json)
 IS_DEVCONTAINER := $(shell test "$$DEVCONTAINER" = "1" && echo yes || echo no)
 
+# Inside the devcontainer nothing can reach Azure, and Next.js would load a
+# kv:// pointer string from web/.env.local as the value. Refuse every target.
+ifeq ($(IS_DEVCONTAINER),yes)
+DEVCONTAINER_POINTERS := $(shell grep -lE '=.?(kv|keychain)://' web/.env.local 2>/dev/null)
+ifneq ($(DEVCONTAINER_POINTERS),)
+$(error web/.env.local holds kv:// pointers, which cannot resolve inside the devcontainer; run make on the host)
+endif
+endif
+
 # Workspace detection
 WORKSPACE_FILE := .workspace.json
 IS_WORKSPACE := $(shell test -f $(WORKSPACE_FILE) && echo yes || echo no)

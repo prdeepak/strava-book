@@ -11,14 +11,10 @@
 # - Plain values      -> exported as written.
 # - kv:// pointers    -> resolved via ~/marvin/scripts/secret-env.py; any failure
 #                        exits non-zero and the command never runs.
-# - A pointer key not in PASSTHROUGH is refused: compose would hand the
-#   container the literal pointer string.
+# - For a compose command, a pointer key the compose file being run does not
+#   pass through is refused: the container would get the literal pointer.
 # Override with SECRETS_ENV_FILE=<path>, SECRET_ENV_RESOLVER=<path>.
 set -euo pipefail
-
-# Must match the `environment:` pass-through in docker-compose.yml and
-# scripts/docker-compose.workspace.template.yml.
-PASSTHROUGH="STRAVA_CLIENT_SECRET NEXTAUTH_SECRET NEXT_PUBLIC_MAPBOX_TOKEN GEMINI_API_KEY AWS_BEARER_TOKEN_BEDROCK"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${SECRETS_ENV_FILE:-$ROOT/web/.env.local}"
@@ -49,13 +45,27 @@ if [ -f "$ENV_FILE" ]; then
 fi
 
 if [ -n "$POINTER_KEYS" ]; then
-  for k in $POINTER_KEYS; do
-    case " $PASSTHROUGH " in
-      *" $k "*) ;;
-      *) echo "with-secrets: $k is a pointer but not in the compose pass-through list; refusing to start" >&2
-         exit 1 ;;
-    esac
-  done
+  # For a compose command, check the compose file ACTUALLY being run passes each
+  # pointer key through (`- KEY` under environment:); otherwise the container
+  # would get the literal pointer string from env_file.
+  case " $* " in
+    *" docker-compose "*|*" docker compose "*|"docker-compose "*|"docker compose "*)
+      COMPOSE_FILE_USED="$PWD/docker-compose.yml"
+      prev=""
+      for a in "$@"; do
+        if [ "$prev" = "-f" ] || [ "$prev" = "--file" ]; then COMPOSE_FILE_USED="$a"; fi
+        prev="$a"
+      done
+      case "$COMPOSE_FILE_USED" in /*) ;; *) COMPOSE_FILE_USED="$PWD/$COMPOSE_FILE_USED" ;; esac
+      [ -f "$COMPOSE_FILE_USED" ] || {
+        echo "with-secrets: compose file not found to check pass-through: $COMPOSE_FILE_USED" >&2; exit 1; }
+      for k in $POINTER_KEYS; do
+        grep -qE "^[[:space:]]*-[[:space:]]*${k}[[:space:]]*\$" "$COMPOSE_FILE_USED" || {
+          echo "with-secrets: $k is a pointer but $COMPOSE_FILE_USED does not pass it through under environment:; refusing to start" >&2
+          exit 1; }
+      done
+      ;;
+  esac
   if [ ! -x "$RESOLVER" ]; then
     echo "with-secrets: $ENV_FILE has pointers but resolver not found/executable: $RESOLVER" >&2
     exit 1
