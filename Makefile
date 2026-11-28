@@ -9,8 +9,20 @@
 # This allows the same Makefile to work in all environments.
 # =============================================================================
 
+# Resolves kv:// pointers in web/.env.local on the host (no-op for plaintext)
+WITH_SECRETS := ./scripts/with-secrets.sh
+
 # Devcontainer detection (set by containerEnv in devcontainer.json)
 IS_DEVCONTAINER := $(shell test "$$DEVCONTAINER" = "1" && echo yes || echo no)
+
+# Inside the devcontainer nothing can reach Azure, and Next.js would load a
+# kv:// pointer string from web/.env.local as the value. Refuse every target.
+ifeq ($(IS_DEVCONTAINER),yes)
+DEVCONTAINER_POINTERS := $(shell grep -lE '=.?(kv|keychain)://' web/.env.local 2>/dev/null)
+ifneq ($(DEVCONTAINER_POINTERS),)
+$(error web/.env.local holds kv:// pointers, which cannot resolve inside the devcontainer; run make on the host)
+endif
+endif
 
 # Workspace detection
 WORKSPACE_FILE := .workspace.json
@@ -21,14 +33,14 @@ ifeq ($(IS_WORKSPACE),yes)
   WORKSPACE_ID := $(shell jq -r .id $(WORKSPACE_FILE) 2>/dev/null)
   WEB_PORT := $(shell jq -r .port $(WORKSPACE_FILE) 2>/dev/null)
   CONTAINER_NAME := strava-ws-$(WORKSPACE_ID)
-  COMPOSE_CMD := docker-compose -f docker-compose.workspace.yml
+  COMPOSE_CMD := $(WITH_SECRETS) docker-compose -f docker-compose.workspace.yml
   CONTAINER_FILTER := name=strava-ws-$(WORKSPACE_ID)
 else
   # Running in main repo - use default configuration
   WORKSPACE_ID := main
   WEB_PORT := 3000
   CONTAINER_NAME := strava-book-web
-  COMPOSE_CMD := docker-compose
+  COMPOSE_CMD := $(WITH_SECRETS) docker-compose
   CONTAINER_FILTER := name=strava-book
 endif
 
@@ -358,14 +370,15 @@ endif
 real-book:
 	@echo "📖 Generating real-data book..."
 ifeq ($(IS_DEVCONTAINER),yes)
+	@if grep -qE '^NEXT_PUBLIC_MAPBOX_TOKEN=.?(kv|keychain)://' /app/web/.env.local; then \
+		echo "real-book: NEXT_PUBLIC_MAPBOX_TOKEN is a vault pointer; run make real-book on the host" >&2; exit 1; fi
 	cd /app && export $$(grep NEXT_PUBLIC_MAPBOX_TOKEN /app/web/.env.local) && \
 		NODE_PATH=web/node_modules npx tsx --tsconfig web/tsconfig.json scripts/generate-real-book.ts \
 		$(if $(label),--label=$(label))
 	@echo "📂 Opening PDF..."
 	@ls -t /app/web/outputs/*.pdf 2>/dev/null | head -1 | xargs -I{} echo "PDF: {}"
 else
-	export $$(grep NEXT_PUBLIC_MAPBOX_TOKEN web/.env.local) && \
-		NODE_PATH=web/node_modules npx tsx --tsconfig web/tsconfig.json scripts/generate-real-book.ts \
+	$(WITH_SECRETS) env NODE_PATH=web/node_modules npx tsx --tsconfig web/tsconfig.json scripts/generate-real-book.ts \
 		$(if $(label),--label=$(label))
 	@echo "📂 Opening PDF..."
 	@ls -t web/outputs/*.pdf 2>/dev/null | head -1 | xargs -I{} open "{}"

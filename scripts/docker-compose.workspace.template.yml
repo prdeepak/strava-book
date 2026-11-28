@@ -18,6 +18,12 @@ services:
     environment:
       - WORKSPACE_ID=${WORKSPACE_ID}
       - NEXT_PUBLIC_PORT=${WORKSPACE_PORT}
+      # Host-resolved secrets (scripts/with-secrets.sh) override kv:// pointers from env_file
+      - STRAVA_CLIENT_SECRET
+      - NEXTAUTH_SECRET
+      - NEXT_PUBLIC_MAPBOX_TOKEN
+      - GEMINI_API_KEY
+      - AWS_BEARER_TOKEN_BEDROCK
     command: sh -c "./scripts/smart-npm-install.sh && npm run dev"
 
   # Playwright test runner - requires web server to be running

@@ -19,6 +19,14 @@ services:
       - "3000:3000"
     env_file:
       - ./web/.env.local
+    # Host-resolved secrets (scripts/with-secrets.sh) override any kv:// pointer
+    # strings env_file passes verbatim. Unset host vars are not passed.
+    environment:
+      - STRAVA_CLIENT_SECRET
+      - NEXTAUTH_SECRET
+      - NEXT_PUBLIC_MAPBOX_TOKEN
+      - GEMINI_API_KEY
+      - AWS_BEARER_TOKEN_BEDROCK
     command: tail -f /dev/null
 
   # Playwright test runner - requires web server to be running

@@ -18,7 +18,7 @@ make test-e2e-ci     # Run e2e tests (required before PRs)
 
 ## Mandatory Rules
 
-1. **Always use workspaces for code changes.** Never edit code in `~/bin/strava-book/main`. Each workspace runs in its own devcontainer for isolation.
+1. **Always use workspaces for code changes.** Never edit code in `~/bin/strava-book/main`. Each workspace runs in its own devcontainer for isolation. (With vault pointers in `.env.local`, run make from the host; see Environment Variables.)
 
 2. **Always create PRs.** Branch protection prevents direct pushes to main.
 
@@ -110,6 +110,14 @@ web/
 - Page layout patterns and react-pdf limitations
 
 ## Environment Variables
+
+Secrets in `web/.env.local` may be plaintext or `kv://` vault pointers (see `web/.env.example`).
+Pointers are resolved on the HOST by `scripts/with-secrets.sh`, which every Makefile compose
+target and `make workspace-start` go through. Consequences:
+- A bare `docker compose up` bypasses the wrapper, and the five secret keys reach the container empty. Use the make targets.
+- The VS Code devcontainer cannot reach the vault, so with pointers in `.env.local` every
+  `make` target inside it stops with "run make on the host". Run the app and the e2e tests from the host
+  (`make web-dev`, `make test-e2e-ci`), or put plaintext back in that workspace's `.env.local`.
 
 Required in `web/.env.local`:
 - `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET`
