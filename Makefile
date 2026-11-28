@@ -9,6 +9,9 @@
 # This allows the same Makefile to work in all environments.
 # =============================================================================
 
+# Resolves kv:// pointers in web/.env.local on the host (no-op for plaintext)
+WITH_SECRETS := ./scripts/with-secrets.sh
+
 # Devcontainer detection (set by containerEnv in devcontainer.json)
 IS_DEVCONTAINER := $(shell test "$$DEVCONTAINER" = "1" && echo yes || echo no)
 
@@ -21,14 +24,14 @@ ifeq ($(IS_WORKSPACE),yes)
   WORKSPACE_ID := $(shell jq -r .id $(WORKSPACE_FILE) 2>/dev/null)
   WEB_PORT := $(shell jq -r .port $(WORKSPACE_FILE) 2>/dev/null)
   CONTAINER_NAME := strava-ws-$(WORKSPACE_ID)
-  COMPOSE_CMD := docker-compose -f docker-compose.workspace.yml
+  COMPOSE_CMD := $(WITH_SECRETS) docker-compose -f docker-compose.workspace.yml
   CONTAINER_FILTER := name=strava-ws-$(WORKSPACE_ID)
 else
   # Running in main repo - use default configuration
   WORKSPACE_ID := main
   WEB_PORT := 3000
   CONTAINER_NAME := strava-book-web
-  COMPOSE_CMD := docker-compose
+  COMPOSE_CMD := $(WITH_SECRETS) docker-compose
   CONTAINER_FILTER := name=strava-book
 endif
 
@@ -364,8 +367,7 @@ ifeq ($(IS_DEVCONTAINER),yes)
 	@echo "📂 Opening PDF..."
 	@ls -t /app/web/outputs/*.pdf 2>/dev/null | head -1 | xargs -I{} echo "PDF: {}"
 else
-	export $$(grep NEXT_PUBLIC_MAPBOX_TOKEN web/.env.local) && \
-		NODE_PATH=web/node_modules npx tsx --tsconfig web/tsconfig.json scripts/generate-real-book.ts \
+	$(WITH_SECRETS) env NODE_PATH=web/node_modules npx tsx --tsconfig web/tsconfig.json scripts/generate-real-book.ts \
 		$(if $(label),--label=$(label))
 	@echo "📂 Opening PDF..."
 	@ls -t web/outputs/*.pdf 2>/dev/null | head -1 | xargs -I{} open "{}"
