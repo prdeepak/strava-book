@@ -32,5 +32,6 @@ tmp
 **/.DS_Store
 .git
 
-# .cache/ is deliberately NOT excluded: Dockerfile.prod ships .cache/strava
-# in the image when present (demo/preview deployments).
+# .cache/ is deliberately NOT excluded: Dockerfile.prod always copies all of
+# .cache into the image, so a build from a checkout with a local Strava cache
+# ships that data (about 200 MB of activities and photos from the main checkout).

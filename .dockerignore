@@ -33,7 +33,10 @@ venv
 **/playwright-report
 **/outputs
 output
-tmp
+**/tmp
+**/out
+**/build
+**/coverage
 .scratch
 .worktrees
 **/*.log
