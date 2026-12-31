@@ -1,0 +1,37 @@
+# Keeps local secrets and scratch output out of the build context (docker build,
+# az acr build) and out of the Dockerfile.prod builder stage (`COPY . .`).
+
+# Secrets
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/.npmrc
+**/.gcp
+**/.aws
+**/*credentials*.json
+**/*service-account*.json
+**/.claude
+
+# Dependencies and build output (rebuilt inside the image)
+**/node_modules
+.next
+out
+build
+coverage
+**/*.tsbuildinfo
+
+# Test output and scratch
+test-output
+test-results
+playwright-report
+playwright/.cache
+outputs
+tmp
+**/*.log
+**/.DS_Store
+.git
+
+# .cache/ is deliberately NOT excluded: Dockerfile.prod always copies all of
+# .cache into the image, so a build from a checkout with a local Strava cache
+# ships that data (about 200 MB of activities and photos from the main checkout).
