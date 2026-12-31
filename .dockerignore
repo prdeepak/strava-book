@@ -1,0 +1,41 @@
+# Build context for the repo-root Dockerfile (docker-compose `app`) and
+# .devcontainer/Dockerfile. web/ has its own .dockerignore.
+# Patterns are anchored at the context root, hence the **/ prefixes.
+
+# Secrets
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/.npmrc
+**/.gcp
+**/.aws
+**/*credentials*.json
+**/*service-account*.json
+**/.claude
+.workspace.json
+
+# Personal data
+**/.cache
+strava-export-*
+
+# Dependencies, build output, scratch
+**/node_modules
+**/.next
+**/__pycache__
+**/.pytest_cache
+.venv
+env
+venv
+**/*.tsbuildinfo
+**/test-output
+**/test-results
+**/playwright-report
+**/outputs
+output
+tmp
+.scratch
+.worktrees
+**/*.log
+**/.DS_Store
+.git
