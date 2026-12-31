@@ -9,7 +9,7 @@
  */
 
 import React from 'react'
-import { renderToBuffer } from '@react-pdf/renderer'
+import { renderToBuffer, type DocumentProps } from '@react-pdf/renderer'
 import { PDFDocument } from 'pdf-lib'
 import { buildSectionManifest } from './section-manifest'
 import raceUltramarathonJson from './fixtures/race_ultramarathon.json'
@@ -165,7 +165,8 @@ async function countRenderedPages(
     variant,
   })
 
-  const buffer = await renderToBuffer(element)
+  // RaceSection renders its own <Document>, so the cast is safe.
+  const buffer = await renderToBuffer(element as unknown as React.ReactElement<DocumentProps>)
   const pdfDoc = await PDFDocument.load(buffer)
   return pdfDoc.getPageCount()
 }
